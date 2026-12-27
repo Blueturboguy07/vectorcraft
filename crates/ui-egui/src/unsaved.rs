@@ -66,6 +66,9 @@ fn ask(app: &mut VectorcraftApp, i: usize, then: &str) -> Result<Value, String> 
     let doc = &app.session.documents()[i];
     let (name, uid) = (doc.title(), doc.uid);
     app.ui.dialog = Some(Dialog::new(KIND, json!({ "index": i, "uid": uid, "name": name, "then": then })));
+    // Quitting while the page "Report a Bug" is open: the question must be seen. Its text stays.
+    #[cfg(not(target_arch = "wasm32"))]
+    craft_publik::report::close();
     Ok(json!({ "pending": KIND }))
 }
 

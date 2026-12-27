@@ -149,6 +149,7 @@ impl VectorcraftApp {
             forwarded_modifiers_held: false,
             forwarded_frame: false,
             synthetic_modifiers: false,
+            covered: false,
             ime_marked: None,
             ime_context: Default::default(),
             ime_compositions: Default::default(),
@@ -256,7 +257,7 @@ impl VectorcraftApp {
         let confined = self.synthetic_frame.then(|| self.automation_roots.clone()).flatten();
         if let Err(msg) = file_access::confine(confined.as_ref(), || vectorcraft_engine::guard::catch_panic(|| self.tick_frame(ctx))) {
             self.picks.recover();
-            self.status(format!("Internal error: {msg} (please report this bug)"));
+            self.status_error(format!("Internal error: {msg} (please report this bug)"));
         }
     }
 
@@ -498,7 +499,7 @@ impl VectorcraftApp {
             })
         }) {
             self.picks.recover();
-            self.status(format!("Internal error: {msg} (please report this bug)"));
+            self.status_error(format!("Internal error: {msg} (please report this bug)"));
         }
         crate::ime::finish_ui(self, &ctx);
     }
@@ -526,6 +527,9 @@ impl VectorcraftApp {
         // A selection move released over a panel ends before any panel sees the release (#2826).
         canvas::release_over_panel(self, &ctx);
         let t = theme::Tokens::get(&ctx);
+        // For the lines "Also sent" of a bug report.
+        #[cfg(not(target_arch = "wasm32"))]
+        craft_publik::report::page(if menus::home_showing(self) { "Home" } else { "Editor" });
         if self.ui.screen_mode < 2 {
             chrome::app_bar(self, ui);
             if self.ui.control_bar {

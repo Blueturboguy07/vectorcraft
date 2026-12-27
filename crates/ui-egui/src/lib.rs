@@ -269,6 +269,9 @@ pub struct VectorcraftApp {
     pub(crate) forwarded_frame: bool,
     /// Synthetic input set the modifiers egui holds (see [`Self::raw_input_hook`]).
     synthetic_modifiers: bool,
+    /// A page of publik (the sign-in, Report a Bug) is drawn in place of the app: the menu bar keeps
+    /// only what works there ([`native_menu::run_covered`]).
+    pub covered: bool,
     /// The marked text the system IME last sent (`None` once it commits or clears). When the Type
     /// tool stops composing on its own (a click, a tool switch), the IME is told to drop it.
     pub(crate) ime_marked: Option<String>,

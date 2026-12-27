@@ -699,6 +699,8 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("help.about", "About VectorCraft", "", "{}"),
     ("help.checkForUpdates", "Check for Updates…", "", "{}"),
+    #[cfg(not(target_arch = "wasm32"))]
+    ("help.reportBug", "Report a Bug", "", "{} opens the page Report a Bug in place of the app"),
     ("help.commandPalette", "Search Commands…", "Cmd+Shift+/", "{}"),
     ("app.quit", "Quit VectorCraft", "Cmd+Q", "{}"),
     (

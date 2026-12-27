@@ -120,6 +120,13 @@ pub(super) fn to_field(ctx: &egui::Context, field: egui::Id, e: egui::Event) {
     ctx.input_mut(|i| i.events.push(e));
 }
 
+/// Edit-menu command `id` for the text field that has the keyboard, and for nothing else.
+pub(crate) fn to_focused_field(app: &mut VectorcraftApp, ctx: &egui::Context, id: &str) {
+    if let Some((field, e)) = focused_text_field(ctx).and_then(|f| Some((f, field_event(app, id)?))) {
+        to_field(ctx, field, e);
+    }
+}
+
 /// Invoke a menu/command id with UI side effects (dialogs for "…" commands that need input).
 /// Object › Graph › Type… or Data… (`id`): its dialog, with the selected graph's current values
 /// (the command's query).
@@ -178,7 +185,7 @@ pub fn invoke(app: &mut VectorcraftApp, id: &str, p: Value) {
     let r = app.run(id, p);
     app.placing.for_user = false;
     if let Err(e) = r {
-        app.status(e);
+        app.status_error(e);
     } else if matches!(id, "object.pattern.make" | "object.pattern.edit") {
         app.ui.open_panel = Some("patternOptions".into());
     }

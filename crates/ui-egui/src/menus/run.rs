@@ -619,6 +619,12 @@ fn run_ui_part7(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
             Ok(Value::Null)
         }
         "help.checkForUpdates" => crate::updates_ui::check(app),
+        // publik's page, drawn in place of the app.
+        #[cfg(not(target_arch = "wasm32"))]
+        "help.reportBug" => {
+            craft_publik::report::open();
+            Ok(Value::Null)
+        }
         "help.commandPalette" => {
             app.ui.palette_open = !app.ui.palette_open;
             app.ui.palette_query.clear();

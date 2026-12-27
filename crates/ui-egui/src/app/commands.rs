@@ -396,4 +396,14 @@ impl VectorcraftApp {
     pub fn status(&mut self, s: impl Into<String>) {
         self.ui.status = s.into();
     }
+
+    /// Show an error in the status bar, and note it for the lines "Also sent" of a bug report.
+    /// Names are private: publik's module takes out quoted names and the names of files it knows, so
+    /// the names in backticks and VectorCraft's own files are written its way first.
+    pub fn status_error(&mut self, s: impl Into<String>) {
+        let s = s.into();
+        #[cfg(not(target_arch = "wasm32"))]
+        craft_publik::report::message(&s.replace('`', "\"").replace(".vectorcraft", ".svg"));
+        self.status(s);
+    }
 }
