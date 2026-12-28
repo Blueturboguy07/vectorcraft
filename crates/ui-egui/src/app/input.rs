@@ -61,7 +61,7 @@ impl VectorcraftApp {
                     };
                     files.push((target, (name, path, bytes)));
                 }
-                Err(e) => self.status(format!("Couldn't read {name}: {e}")),
+                Err(e) => self.file_error(format!("Couldn't read {name}: {e}"), &name),
             }
         }
         place::drop_files(self, files);

@@ -462,9 +462,9 @@ fn take_submenu(bar: &mut MenuBar, command: &str) -> Option<Node> {
 /// VectorCraft's menus as a Mac menu bar, as they show now.
 pub fn layout(app: &VectorcraftApp) -> Layout {
     let mut layout = mac_layout(app, &from_tree(app, &menus::menu_tree_named(app.session.prefs.font_names_in_english)), crate::i18n::current());
-    if app.file_dialog_open() {
+    if app.file_dialog_open() || app.covered {
         for menu in &mut layout.bar.menus {
-            inert(&mut menu.children);
+            inert(&mut menu.children, app.covered);
         }
     }
     layout
@@ -477,12 +477,17 @@ fn modal_allows(item: &Item) -> bool {
     matches!(item.command, Some(HIDE | HIDE_OTHERS | MINIMIZE))
 }
 
-/// Disable every item of `nodes` (and their submenus) [`modal_allows`] doesn't keep.
-fn inert(nodes: &mut [Node]) {
+/// What also works while a page of publik covers the app ([`run_covered`]).
+const WHEN_COVERED: [&str; 6] = ["edit.cut", "edit.copy", "edit.paste", "select.all", "help.reportBug", "app.quit"];
+
+/// Disable every item of `nodes` (and their submenus) [`modal_allows`] doesn't keep; `covered`
+/// enables those of [`WHEN_COVERED`].
+fn inert(nodes: &mut [Node], covered: bool) {
     for node in nodes {
         match node {
+            Node::Item(item) if covered && item.command.is_some_and(|c| WHEN_COVERED.contains(&c)) => item.enabled = true,
             Node::Item(item) => item.enabled &= modal_allows(item),
-            Node::Submenu { children, .. } => inert(children),
+            Node::Submenu { children, .. } => inert(children, covered),
             Node::Separator | Node::Header(_) | Node::Standard(_) => {}
         }
     }
@@ -561,6 +566,32 @@ pub fn run(app: &mut VectorcraftApp, ctx: &egui::Context) {
     }
 }
 
+/// The menu bar in a frame that draws a page of publik (the sign-in, Report a Bug) in place of
+/// [`VectorcraftApp::ui`], where [`run`], [`sync`] and the shortcuts are. Quit works, by its key
+/// too, and asks about unsaved documents. Cut, Copy, Paste and Select All act on the page's text
+/// field: call this before the page is drawn. Any other click is dropped, not kept for later.
+pub fn run_covered(app: &mut VectorcraftApp, ctx: &egui::Context) {
+    app.covered = true;
+    let clicks = app.services.native_menu.as_mut().map(|m| std::mem::take(&mut m.clicks)).unwrap_or_default();
+    for it in clicks {
+        match it.command {
+            Some(MINIMIZE) => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
+            Some(id @ ("help.reportBug" | "app.quit")) => menus::invoke(app, id, json!({})),
+            Some(id) if WHEN_COVERED.contains(&id) => menus::to_focused_field(app, ctx, id),
+            _ => {}
+        }
+    }
+    let quit = menus::shortcut_of("app.quit").and_then(crate::shortcuts::parse);
+    if quit.is_some_and(|k| ctx.input_mut(|i| i.consume_shortcut(&k))) {
+        menus::invoke(app, "app.quit", json!({}));
+    }
+    if app.ui.status == "quit" {
+        // The host closes the window in its next `logic`.
+        ctx.request_repaint();
+    }
+    sync(app, ctx);
+}
+
 /// Bring the native menu up to date when anything it shows may have changed: a command ran, the
 /// document, its history or selection changed, the user clicked or pressed a key. Reading the rows
 /// asks every command whether it is enabled, so frames that only animate or scroll skip it, and so
@@ -589,7 +620,7 @@ pub fn sync(app: &mut VectorcraftApp, ctx: &egui::Context) {
 
 /// What the menus' rows depend on, cheaply (no allocation): commands run, the active document,
 /// its revision (edits, selection and view changes), history and clipboard, the language,
-/// shortcuts, plug-ins, an open file dialog and the fonts (Type › Font lists the loaded fonts
+/// shortcuts, plug-ins, an open file dialog, a page of publik over the app and the fonts (Type › Font lists the loaded fonts
 /// until the installed ones are scanned, then all of them, #5483). `input` forces a change on frames with a click or
 /// a key press, which covers what the hash doesn't list (panels shown, a tool picked). While an
 /// interaction is open (for example a move, scale or shape drag, a dialog's or the font menu's
@@ -606,7 +637,7 @@ fn state_hash(app: &VectorcraftApp, input: Option<u64>) -> u64 {
         (d.uid, revision, d.history.undo.len(), d.history.redo.len(), d.transparency_grid, d.print_tiling).hash(&mut h);
     }
     (app.system_paste, app.last_effect.is_some(), app.ui.recent_files.len(), app.ui.recent_files.first(), app.recent_fonts().len()).hash(&mut h);
-    app.file_dialog_open().hash(&mut h);
+    (app.file_dialog_open(), app.covered).hash(&mut h);
     (crate::i18n::current().code(), menus::plugin_revision()).hash(&mut h);
     crate::shortcut_editor::GENERATION.load(std::sync::atomic::Ordering::Relaxed).hash(&mut h);
     let fonts = vectorcraft_text::FontDb::global();

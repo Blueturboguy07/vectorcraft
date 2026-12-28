@@ -212,7 +212,7 @@ pub fn open_dialog(app: &mut VectorcraftApp) -> Result<(), String> {
 /// A file the user asked to open (File › Open, Open Recent, the Home screen, a drop, the Finder)
 /// couldn't be: say so in a dialog as well as the status bar, which is easily missed (#861).
 pub fn report_open_error(app: &mut VectorcraftApp, name: &str, e: &str) {
-    app.status(format!("Couldn't open {name}: {e}"));
+    app.file_error(format!("Couldn't open {name}: {e}"), name);
     let message = crate::i18n::fmt(tl!("Can't open “{name}”."), &[("name", name)]);
     dialogs::confirm::tell(app, &message, &crate::i18n::message(crate::i18n::current(), e));
 }

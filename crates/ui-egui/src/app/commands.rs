@@ -54,6 +54,25 @@ fn substitute_warnings(fonts: &[Value], styles: &[(String, String)]) -> (Vec<Str
     (missing, live_styles)
 }
 
+/// The error `text` for publik's module, which takes out quoted names and the names of files whose
+/// ending it knows. The rest is done here: `file`, which can have any ending (empty: none), the names
+/// in backticks and VectorCraft's own files.
+#[cfg(not(target_arch = "wasm32"))]
+fn for_report(text: &str, file: &str) -> String {
+    let text = if file.is_empty() { text.to_string() } else { text.replace(file, "[file]") };
+    text.replace('`', "\"").replace(".vectorcraft", ".svg")
+}
+
+#[cfg(test)]
+#[test]
+fn a_bug_report_holds_no_name() {
+    let sent = |text: &str, file: &str| craft_publik::report::clean(&for_report(text, file));
+    let file = "Letter to Bob.svgz";
+    assert_eq!(sent(&format!("Couldn't open {file}: it is damaged"), file), "Couldn't open [file]: it is damaged");
+    assert_eq!(sent("Couldn't save Letter to Bob.vectorcraft", ""), "Couldn't save [file]");
+    assert_eq!(sent("`Letter to Bob` is locked", ""), "[name] is locked");
+}
+
 #[cfg(test)]
 #[test]
 fn substitute_warnings_follow_current_font_inventory() {
@@ -395,5 +414,19 @@ impl VectorcraftApp {
     /// Show a transient status message.
     pub fn status(&mut self, s: impl Into<String>) {
         self.ui.status = s.into();
+    }
+
+    /// Show an error in the status bar, and note it for the lines "Also sent" of a bug report.
+    pub fn status_error(&mut self, s: impl Into<String>) {
+        self.file_error(s.into(), "");
+    }
+
+    /// [`Self::status_error`] with `file`, the name of a file that `s` gives without quotes: the bug
+    /// report must not hold it.
+    #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
+    pub fn file_error(&mut self, s: String, file: &str) {
+        #[cfg(not(target_arch = "wasm32"))]
+        craft_publik::report::message(&for_report(&s, file));
+        self.status(s);
     }
 }

@@ -97,7 +97,7 @@ fn write(app: &mut VectorcraftApp, store: &Arc<dyn RecoveryStore>, pick: impl Fn
         // A document whose save or last copy is still being written waits for the next round.
         Ok((jobs, _)) => jobs.into_iter().filter(|j| pick(j.uid) && !app.background.busy_with(j.uid)).collect::<Vec<_>>(),
         Err(e) => {
-            app.status(format!("Couldn't save recovery data: {e}"));
+            app.status_error(format!("Couldn't save recovery data: {e}"));
             return 0;
         }
     };
@@ -114,7 +114,7 @@ fn write(app: &mut VectorcraftApp, store: &Arc<dyn RecoveryStore>, pick: impl Fn
         };
         // Its own store, not the file writer: this only decides whether it runs on the worker.
         if let Err(e) = background::run(app, true, label, Some(uid), work, then) {
-            app.status(format!("Couldn't save recovery data: {e}"));
+            app.status_error(format!("Couldn't save recovery data: {e}"));
         }
         started += 1;
     }

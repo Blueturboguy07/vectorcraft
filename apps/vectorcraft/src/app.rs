@@ -33,7 +33,8 @@ impl eframe::App for App {
     // control channel asks for, and the frames carrying input it injected, to the automation roots
     // (`VectorcraftApp::with_automation_roots`), which are in force elsewhere in the process.
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        file_access::unconfined(|| self.logic_frame(ctx, frame));
+        // The page "Report a Bug" keeps its keys and the files dropped on it to itself.
+        craft_publik::report::behind(ctx, || file_access::unconfined(|| self.logic_frame(ctx, frame)));
         self.app.finish_ime_logic(ctx);
     }
     /// Restore the borderless caption, apply platform menu and pen input, and hand the frame to the
@@ -73,9 +74,15 @@ impl eframe::App for App {
         }
         // Sign in with publik comes first: the gate draws itself until the person is signed in
         // (and, the first time, has chosen how the app pays for AI). Nothing of the app shows before.
+        // The page "Report a Bug" covers the app in the same way. The menu bar stays on the screen:
+        // it keeps only what works there (Quit, the text field's Cut, Copy and Paste…).
+        if !self.gate.passed() || craft_publik::report::is_open() {
+            file_access::unconfined(|| vectorcraft_ui_egui::native_menu::run_covered(&mut self.app, ui.ctx()));
+        }
         if !self.gate.ui(ui) {
             return;
         }
+        self.app.covered = false;
         file_access::unconfined(|| self.app.ui(ui));
         // Preferences are written when confirmed, not only at exit: a session ended any other way
         // (the system shutting down, the process ended or crashing) used to lose them (#1747).
@@ -116,8 +123,9 @@ impl App {
             return;
         }
         // Files from the Finder and the Dock (macOS) or from later launches (#4892) wait while a file
-        // dialog is open: what asked for it runs again on its document when it answers.
-        if !self.app.file_dialog_open() {
+        // dialog is open: what asked for it runs again on its document when it answers. They also wait
+        // while the page "Report a Bug" covers the app.
+        if !self.app.file_dialog_open() && !craft_publik::report::is_open() {
             #[cfg(target_os = "macos")]
             let files = open_documents::take();
             #[cfg(not(target_os = "macos"))]
