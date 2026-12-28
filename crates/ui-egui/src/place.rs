@@ -479,7 +479,7 @@ pub fn drop_files(app: &mut VectorcraftApp, mut files: Vec<(DropTarget, DropFile
     for (target, (name, path, bytes)) in files {
         if let DropTarget::Place(d) = target {
             let Some(i) = app.session.documents().iter().position(|st| st.uid == d.doc) else {
-                app.status_error(format!("Couldn't place {name}: the document it was dropped on was closed"));
+                app.file_error(format!("Couldn't place {name}: the document it was dropped on was closed"), &name);
                 continue;
             };
             app.session.set_active(i);
@@ -505,7 +505,7 @@ pub fn drop_files(app: &mut VectorcraftApp, mut files: Vec<(DropTarget, DropFile
         };
         match r {
             Err(e) if target == DropTarget::Open => io::report_open_error(app, &name, &e),
-            Err(e) => app.status_error(format!("Couldn't place {name}: {e}")),
+            Err(e) => app.file_error(format!("Couldn't place {name}: {e}"), &name),
             Ok(()) => {}
         }
     }

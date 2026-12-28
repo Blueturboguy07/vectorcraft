@@ -406,9 +406,9 @@ fn finish(app: &mut VectorcraftApp, p: &Pending, r: Result<Read, String>) {
         if p.paste {
             app.status("Couldn't paste: the document it was pasted in was closed");
         } else if p.dropped {
-            app.status_error(format!("Couldn't place {name}: the document it was dropped on was closed"));
+            app.file_error(format!("Couldn't place {name}: the document it was dropped on was closed"), name);
         } else {
-            app.status_error(format!("Couldn't place {name}: the document it was placed in was closed"));
+            app.file_error(format!("Couldn't place {name}: the document it was placed in was closed"), name);
         }
         return;
     };
@@ -445,7 +445,7 @@ fn finish(app: &mut VectorcraftApp, p: &Pending, r: Result<Read, String>) {
     app.sync_views();
     let name = &p.name;
     match r {
-        Err(e) if p.dropped => app.status_error(format!("Couldn't place {name}: {e}")),
+        Err(e) if p.dropped => app.file_error(format!("Couldn't place {name}: {e}"), name),
         Err(e) => app.status(e),
         Ok(()) => {}
     }
