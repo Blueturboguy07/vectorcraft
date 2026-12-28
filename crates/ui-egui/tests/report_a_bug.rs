@@ -37,7 +37,10 @@ impl Bar {
 
 /// One frame in the order of the desktop app: the page is drawn in place of the app.
 fn frame(app: &mut VectorcraftApp, ctx: &egui::Context) {
-    let mut raw = egui::RawInput::default();
+    // A window: egui's own default is 10000 points wide, more than a texture holds. The canvas, which a
+    // thread draws, then panicked in the frame that showed it.
+    let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0)));
+    let mut raw = egui::RawInput { screen_rect, max_texture_side: Some(8192), ..Default::default() };
     app.raw_input_hook(ctx, &mut raw);
     let mut out = ctx.run_ui(raw, |ui| {
         if report::is_open() {
